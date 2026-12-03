@@ -12,6 +12,8 @@ AddType "text/markdown; charset=utf-8" .md
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # Removed pages: send old links to the closest live page
+  RewriteRule ^portfolio/tracking-reports\.html$ https://priorityadsagency.com/portfolio.html [R=301,L]
   # 1. Force HTTPS and one canonical host (no www)
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !=https
@@ -56,6 +58,7 @@ AddType "text/markdown; charset=utf-8" .md
   Header unset X-Powered-By
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://www.googletagmanager.com https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com https://www.facebook.com; media-src 'self' blob:; frame-src 'self' https://www.facebook.com; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.facebook.com https://connect.facebook.net; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests; frame-ancestors 'self'"
   <If "%{REQUEST_URI} =~ m#^/templates/#">
+    Header always set X-Robots-Tag "noindex, nofollow"
     Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: data: blob:; worker-src 'self' blob:; frame-src 'self' https://www.google.com https://maps.google.com https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self' https://wa.me https://api.whatsapp.com; upgrade-insecure-requests; frame-ancestors 'self'"
   </If>
   # ---- agent discovery (RFC 8288 Link headers) ----
@@ -67,6 +70,10 @@ AddType "text/markdown; charset=utf-8" .md
     Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\", </md/index.md>; rel=\"alternate\"; type=\"text/markdown\""
     Header append Vary Accept
   </If>
+  # Markdown copies for AI agents: readable, but kept out of Google results (the HTML page is the one to index)
+  <FilesMatch "\.md$">
+    Header set X-Robots-Tag "noindex"
+  </FilesMatch>
   # ---- caching ----
   # HTML: always revalidate (ETag) so content updates show at once
   <FilesMatch "\.(html|md|webmanifest)$">
