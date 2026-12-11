@@ -344,3 +344,104 @@ document.addEventListener('keydown',function(e){if(!lb.classList.contains('on'))
     if(first){e.preventDefault();e.stopImmediatePropagation();g(first).focus();}},true);
   form.addEventListener("submit",e=>{e.preventDefault();btn.click();});
 })();
+
+/* careers: filter open roles by team (cards may be replaced by the live list below) */
+(function(){
+  var bar=document.querySelector(".job-filter"); if(!bar) return;
+  bar.addEventListener("click",function(e){
+    var b=e.target.closest("button[data-team]"); if(!b) return;
+    var t=b.getAttribute("data-team"), shown=0, empty=document.querySelector(".jobs-empty");
+    bar.querySelectorAll("button").forEach(function(x){var on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on?"true":"false");});
+    document.querySelectorAll(".jobs .job").forEach(function(j){var show=t==="all"||j.getAttribute("data-team")===t;j.hidden=!show;if(show)shown++;});
+    if(empty) empty.hidden=shown>0;
+  });
+})();
+
+/* Live details from the admin dashboard (careers.priorityadsagency.com).
+   Phone, WhatsApp, email, social links, map link and open roles are edited there.
+   If the API cannot be reached, the page keeps the details written in the HTML. */
+(function(){
+  var API="https://careers.priorityadsagency.com/api/";
+  function getJSON(name,cb){
+    var key="pa_api_"+name, hit=null;
+    try{hit=JSON.parse(sessionStorage.getItem(key)||"null");}catch(_){}
+    if(hit&&hit.t>Date.now()-300000){cb(hit.d);return;}
+    if(!window.fetch) return;
+    var ctl=window.AbortController?new AbortController():null, timer=ctl&&setTimeout(function(){ctl.abort();},5000);
+    fetch(API+name,{credentials:"omit",cache:"no-cache",signal:ctl?ctl.signal:undefined})
+      .then(function(r){if(!r.ok)throw 0;return r.json();})
+      .then(function(d){if(timer)clearTimeout(timer);try{sessionStorage.setItem(key,JSON.stringify({t:Date.now(),d:d}));}catch(_){}cb(d);})
+      .catch(function(){});
+  }
+  function str(v){return typeof v==="string"?v.trim():"";}
+  function digits(v){return str(v).replace(/\D/g,"");}
+  function safeUrl(v,hosts){
+    try{var u=new URL(str(v));if(u.protocol!=="https:")return "";
+      var h=u.hostname.replace(/^www\./,"");
+      return hosts.some(function(x){return h===x||h.slice(-x.length-1)==="."+x;})?u.href:"";}catch(_){return "";}
+  }
+  function hostOf(a){try{return new URL(a.href).hostname.replace(/^www\./,"");}catch(_){return "";}}
+  /* swap an old phone number inside a link's visible text, keeping icons and other markup */
+  function swapText(a,oldDigits,display,displayNoCC){
+    if(oldDigits.length<10||!display) return;
+    var local=oldDigits.slice(-10), re=new RegExp("(\\+?"+oldDigits.slice(0,-10)+"[\\s-]?)?"+local.split("").join("[\\s-]?"));
+    var w=document.createTreeWalker(a,NodeFilter.SHOW_TEXT), n;
+    while((n=w.nextNode())){var m=n.nodeValue.match(re);if(m)n.nodeValue=n.nodeValue.replace(re,m[1]?display:displayNoCC);}
+  }
+  function applySettings(d){
+    var s=d&&d.settings; if(!s) return;
+    var tel=digits(s.phone_number), wa=digits(s.whatsapp_number), disp=str(s.phone_display).slice(0,30);
+    var dispNoCC=disp.replace(/^\+\d{1,3}[\s-]*/,""), mail=str(s.email);
+    if(!/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(mail)) mail="";
+    var social={
+      instagram:safeUrl(s.instagram_url,["instagram.com"]),
+      facebook:safeUrl(s.facebook_url,["facebook.com","fb.com"]),
+      linkedin:safeUrl(s.linkedin_url,["linkedin.com"]),
+      x:safeUrl(s.x_url,["x.com","twitter.com"]),
+      youtube:safeUrl(s.youtube_url,["youtube.com","youtu.be"]),
+      maps:safeUrl(s.maps_url,["google.com","goo.gl","google.co.in"])
+    };
+    document.querySelectorAll("a[href]").forEach(function(a){
+      var href=a.getAttribute("href"), h;
+      if(/^tel:/i.test(href)){ if(tel.length>=10&&tel.length<=15){var o=digits(href);a.href="tel:+"+tel;swapText(a,o,disp,dispNoCC);} return; }
+      if(/^mailto:/i.test(href)){ if(mail){var old=href.slice(7).split("?")[0];a.href="mailto:"+mail+(href.indexOf("?")>-1?href.slice(href.indexOf("?")):"");
+        if(a.textContent.trim()===old)a.textContent=mail;} return; }
+      h=hostOf(a); if(!h) return;
+      if(h==="wa.me"){ if(wa.length>=10&&wa.length<=15){var u=new URL(a.href),o2=digits(u.pathname);u.pathname="/"+wa;a.href=u.href;swapText(a,o2,disp,dispNoCC);} return; }
+      if(/(^|\/)(privacy|policies|legal|help|terms)/i.test(a.pathname||"")) return;   /* leave policy links alone */
+      var map={"instagram.com":"instagram","facebook.com":"facebook","linkedin.com":"linkedin","x.com":"x","twitter.com":"x","youtube.com":"youtube"};
+      var k=map[h]||((h==="google.com"||h==="maps.app.goo.gl"||h==="goo.gl")&&/maps|cid=/.test(a.href)?"maps":"");
+      if(k&&social[k]) a.href=social[k];
+    });
+  }
+  getJSON("settings.php",applySettings);
+
+  /* Careers page: replace the starter role cards with the roles published in the dashboard */
+  var list=document.querySelector(".jobs");
+  if(list) getJSON("jobs.php",function(d){
+    if(!d||!Array.isArray(d.jobs)) return;
+    var teams={marketing:1,creative:1,tech:1,support:1,other:1}, frag=document.createDocumentFragment(), count=0;
+    d.jobs.forEach(function(j){
+      var apply=safeUrl(j.apply_url,["careers.priorityadsagency.com"]); if(!apply||!str(j.title)) return;
+      var team=teams[j.team]?j.team:"other";
+      var art=document.createElement("article"); art.className="job"; art.setAttribute("data-team",team);
+      var dept=document.createElement("span"); dept.className="dept"; dept.textContent=str(j.team_label)||"Team"; art.appendChild(dept);
+      var h=document.createElement("h3"); h.textContent=str(j.title); art.appendChild(h);
+      if(str(j.summary)){var p=document.createElement("p");p.textContent=str(j.summary);art.appendChild(p);}
+      var ul=document.createElement("ul"); ul.className="job-meta";
+      [j.location,j.type].forEach(function(v){if(str(v)){var li=document.createElement("li");li.textContent=str(v);ul.appendChild(li);}});
+      art.appendChild(ul);
+      var a=document.createElement("a"); a.className="btn blue apply"; a.href=apply; a.target="_blank"; a.rel="noopener";
+      a.textContent="Apply now "; var ar=document.createElement("span"); ar.setAttribute("aria-hidden","true"); ar.textContent="→"; a.appendChild(ar);
+      art.appendChild(a); frag.appendChild(art); count++;
+    });
+    if(!count&&d.jobs.length) return;   /* nothing usable: keep the starter cards */
+    list.textContent=""; list.appendChild(frag);
+    var empty=document.querySelector(".jobs-empty"), bar=document.querySelector(".job-filter");
+    if(bar){var all=bar.querySelector('[data-team="all"]'); if(all) all.click(); bar.hidden=count===0;}
+    if(empty){ if(!count){empty.textContent=d.open===false?"We are not hiring for specific roles right now. You can still send a general application below.":"No open roles right now. You can still send a general application below.";}
+      empty.hidden=count>0; }
+    var gen=safeUrl(d.general_apply_url,["careers.priorityadsagency.com"]);
+    if(gen) document.querySelectorAll('a[href*="careers.priorityadsagency.com/apply?job=general"]').forEach(function(x){x.href=gen;});
+  });
+})();

@@ -15,6 +15,7 @@
 - [Contact](https://priorityadsagency.com/md/contact.md): Phone, WhatsApp, email, office address and enquiry form
 - [Portfolio](https://priorityadsagency.com/md/portfolio.md): All 16 services with examples of work
 - [Courses](https://priorityadsagency.com/md/courses.md): Digital marketing courses and mentorship
+- [Careers](https://priorityadsagency.com/md/careers.md): Open roles and how to apply (applications go to careers.priorityadsagency.com)
 
 ## Services
 - [API Development & Integration Services in Bangalore](https://priorityadsagency.com/md/portfolio/api-development.md): API development and integration services in Bangalore. Secure, documented APIs that connect payments, WhatsApp, CRMs and your business tools.
